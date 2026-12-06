@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voucha — Open-Source Hybrid CAPTCHA Playground</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #11182c;
+      --panel-2: #17213a;
+      --border: #243252;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-2: #22d3ee;
+      --success: #10b981;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(99, 102, 241, 0.22), transparent 60%),
+        radial-gradient(700px 380px at 85% 0%, rgba(34, 211, 238, 0.14), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--border); margin-bottom: 28px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(16, 185, 129, 0.2));
+      border: 1px solid rgba(99, 102, 241, 0.45);
+      display: flex; align-items: center; justify-content: center;
+    }
+    h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .subtitle { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px;
+      border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    }
+    .pill-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .pill-primary:hover { text-decoration: none; filter: brightness(1.08); }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr); gap: 22px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; box-shadow: 0 12px 32px rgba(2, 6, 23, 0.35);
+    }
+    .card h2 { margin: 0 0 6px; font-size: 16px; display: flex; align-items: center; justify-content: space-between; }
+    .card p.desc { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+    .controls {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+      margin-bottom: 18px; padding: 12px; background: var(--panel-2);
+      border: 1px solid var(--border); border-radius: 12px;
+    }
+    @media (max-width: 560px) { .controls { grid-template-columns: 1fr; } }
+    label.ctrl-label {
+      display: block; font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--muted); margin-bottom: 5px;
+    }
+    select, input[type="email"], input[type="text"] {
+      width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font: inherit; font-size: 13px;
+    }
+    .form-group { margin-bottom: 14px; }
+    .widget-stage {
+      padding: 16px; border-radius: 12px; background: rgba(15, 23, 42, 0.55);
+      border: 1px dashed var(--border); display: flex; flex-direction: column;
+      align-items: flex-start; gap: 12px; margin-bottom: 16px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    button.btn {
+      padding: 10px 16px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    button.btn-primary {
+      background: linear-gradient(135deg, #4f46e5, #6366f1); border-color: #6366f1; color: #ffffff;
+    }
+    button.btn:hover { filter: brightness(1.08); }
+    .status-banner { margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-size: 13px; display: none; }
+    .status-banner.is-ok {
+      display: block; background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.45); color: #a7f3d0;
+    }
+    .status-banner.is-err {
+      display: block; background: rgba(248, 113, 113, 0.14);
+      border: 1px solid rgba(248, 113, 113, 0.45); color: #fecaca;
+    }
+    .inspector-box {
+      background: #070b16; border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px;
+      color: #cbd5e1; max-height: 250px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 10px; }
+    .tab {
+      padding: 6px 11px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .badge {
+      font-size: 11.5px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(99, 102, 241, 0.14); border: 1px solid rgba(99, 102, 241, 0.32); color: #c7d2fe;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L4 5.5V11.5C4 16.9 7.4 21.8 12 23C16.6 21.8 20 16.9 20 11.5V5.5L12 2Z" stroke="#818cf8" stroke-width="2" fill="rgba(99,102,241,0.18)"/>
+            <path d="M8.5 12.2L10.9 14.6L15.8 9.6" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Voucha Playground</h1>
+          <p class="subtitle">Open-Source Hybrid Proof-of-Work &amp; Server-Rendered Jigsaw CAPTCHA</p>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <span class="pill">Zero Runtime Deps · MIT</span>
+        <a class="pill pill-primary" href="/admin">Admin Dashboard →</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Demo Form &amp; Hybrid Risk Simulator</h2>
+        <p class="desc">
+          Test fast <strong>PoW Checkbox</strong> verification for normal visitors, or switch to
+          <strong>Suspicious</strong> risk to trigger the server-rendered PNG jigsaw puzzle with zero coordinate leakage.
+        </p>
+
+        <div class="controls">
+          <div>
+            <label class="ctrl-label" for="ctrlRisk">Risk Simulation</label>
+            <select id="ctrlRisk">
+              <option value="auto">Auto (Live Telemetry)</option>
+              <option value="low">Low Risk (PoW Checkbox)</option>
+              <option value="stepup" selected>Suspicious (Step-Up Puzzle)</option>
+              <option value="high">High Risk (Strict Puzzle)</option>
+            </select>
+          </div>
+          <div>
+            <label class="ctrl-label" for="ctrlTheme">Widget Theme</label>
+            <select id="ctrlTheme">
+              <option value="dark" selected>Dark</option>
+              <option value="light">Light</option>
+              <option value="auto">Auto (OS)</option>
+            </select>
+          </div>
+        </div>
+
+        <form id="demoForm">
+          <div class="form-group">
+            <label class="ctrl-label" for="emailInput">Email (Sample Protected Form)</label>
+            <input id="emailInput" name="email" type="email" value="developer@voucha.dev" required />
+          </div>
+
+          <div class="widget-stage">
+            <voucha-widget
+              id="demoWidget"
+              sitekey="vk_demo_public"
+              endpoint="/api/v1"
+              theme="dark"
+              lang="en"
+              demo-risk="stepup"
+            ></voucha-widget>
+          </div>
+
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary">Submit &amp; Verify Backend</button>
+            <button type="button" id="resetBtn" class="btn">Reset Widget</button>
+          </div>
+        </form>
+
+        <div id="submitResult" class="status-banner"></div>
+
+        <div class="badges">
+          <span class="badge">AES-256-GCM Sealed Challenge</span>
+          <span class="badge">HMAC-SHA256 Single-Use Token</span>
+          <span class="badge">Web Worker SHA-256 PoW</span>
+          <span class="badge">Zero Cookies · Privacy-First</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Live Protocol Inspector</h2>
+        <p class="desc">Inspect real-time widget events, risk scores, PoW compute time, and <code>/api/v1/siteverify</code> responses.</p>
+        <div id="inspectorLog" class="inspector-box">// Click the Voucha checkbox on the left to inspect the verification flow...</div>
+
+        <h2 style="margin-top: 22px;">Quick Integration Snippets</h2>
+        <div class="tabs" id="snippetTabs">
+          <button type="button" class="tab active" data-lang="html">HTML Widget</button>
+          <button type="button" class="tab" data-lang="react">React</button>
+          <button type="button" class="tab" data-lang="vue">Vue 3</button>
+          <button type="button" class="tab" data-lang="node">Node.js SDK</button>
+          <button type="button" class="tab" data-lang="express">Express</button>
+          <button type="button" class="tab" data-lang="curl">HTTP /siteverify</button>
+        </div>
+        <pre id="snippetBox" class="inspector-box"></pre>
+      </section>
+    </div>
+  </div>
+
+  <script src="/dist/voucha-widget.min.js" defer></script>
+  <script>
+    const widget = document.getElementById('demoWidget');
+    const ctrlRisk = document.getElementById('ctrlRisk');
+    const ctrlTheme = document.getElementById('ctrlTheme');
+    const demoForm = document.getElementById('demoForm');
+    const resetBtn = document.getElementById('resetBtn');
+    const submitResult = document.getElementById('submitResult');
+    const inspectorLog = document.getElementById('inspectorLog');
+    const snippetBox = document.getElementById('snippetBox');
+    const snippetTabs = document.getElementById('snippetTabs');
+
+    const logs = [];
+    function pushLog(label, data) {
+      const ts = new Date().toLocaleTimeString('en-US');
+      logs.unshift(`[${ts}] ${label}\n${JSON.stringify(data, null, 2)}`);
+      if (logs.length > 12) logs.length = 12;
+      inspectorLog.textContent = logs.join('\n\n────────────────────────\n\n');
+    }
+
+    ctrlRisk.addEventListener('change', () => {
+      widget.setAttribute('demo-risk', ctrlRisk.value);
+      widget.reset();
+    });
+    ctrlTheme.addEventListener('change', () => widget.setAttribute('theme', ctrlTheme.value));
+    resetBtn.addEventListener('click', () => {
+      widget.reset();
+      submitResult.className = 'status-banner';
+      submitResult.textContent = '';
+    });
+
+    widget.addEventListener('voucha:stepup', (ev) => pushLog('EVENT voucha:stepup (Visual Jigsaw Triggered)', ev.detail));
+    widget.addEventListener('voucha:verified', (ev) => pushLog('EVENT voucha:verified (Token Issued)', ev.detail));
+    widget.addEventListener('voucha:error', (ev) => pushLog('EVENT voucha:error', ev.detail));
+    widget.addEventListener('voucha:expired', () => pushLog('EVENT voucha:expired', { status: 'expired' }));
+
+    demoForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(demoForm);
+      const payload = {
+        email: fd.get('email'),
+        'voucha-token': fd.get('voucha-token') || '',
+        sitekey: widget.getAttribute('sitekey'),
+      };
+      const res = await fetch('/api/v1/demo/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      pushLog(`POST /api/v1/demo/submit (${res.status})`, json);
+
+      submitResult.className = 'status-banner ' + (json.accepted ? 'is-ok' : 'is-err');
+      submitResult.textContent = json.accepted
+        ? `✓ ${json.message} Mode: ${json.siteverify.mode}, Risk Score: ${json.siteverify.riskScore}`
+        : `✕ ${json.message} (${(json.siteverify?.errorCodes || []).join(', ')})`;
+    });
+
+    const SNIPPETS = {
+      html: `<script src="${location.origin}/dist/voucha-widget.min.js" defer><\/script>
+
+<form action="/register" method="POST">
+  <input type="email" name="email" required />
+  <voucha-widget
+    sitekey="vk_demo_public"
+    endpoint="${location.origin}/api/v1"
+    theme="auto"
+  ></voucha-widget>
+  <button type="submit">Sign Up</button>
+</form>`,
+      react: `import { useRef, useState } from 'react';
+import { VouchaCaptcha } from 'voucha/react';
+
+export function SignUpForm() {
+  const captchaRef = useRef(null);
+  const [token, setToken] = useState('');
+
+  return (
+    <form onSubmit={(e) => e.preventDefault()}>
+      <VouchaCaptcha
+        ref={captchaRef}
+        sitekey="vk_demo_public"
+        endpoint="${location.origin}/api/v1"
+        theme="auto"
+        onVerify={(tok) => setToken(tok)}
+        onExpire={() => setToken('')}
+      />
+      <button type="submit" disabled={!token}>Sign Up</button>
+    </form>
+  );
+}`,
+      vue: `<script setup>
+import { ref } from 'vue';
+import { VouchaCaptcha } from 'voucha/vue';
+
+const token = ref('');
+const captcha = ref(null);
+<\/script>
+
+<template>
+  <form @submit.prevent="submitForm">
+    <VouchaCaptcha
+      ref="captcha"
+      v-model="token"
+      sitekey="vk_demo_public"
+      endpoint="${location.origin}/api/v1"
+      theme="auto"
+    />
+    <button type="submit" :disabled="!token">Sign Up</button>
+  </form>
+</template>`,
+      node: `import { Voucha } from 'voucha';
+
+const voucha = new Voucha({
+  secret: process.env.VOUCHA_SECRET,
+  sitekey: 'vk_my_app',
+});
+
+const verdict = await voucha.siteverifyAsync({
+  token: req.body['voucha-token'],
+  secret: process.env.VOUCHA_SECRET,
+});
+
+if (!verdict.success) {
+  throw new Error('CAPTCHA failed: ' + verdict.errorCodes.join(', '));
+}`,
+      express: `import express from 'express';
+import { Voucha } from 'voucha';
+
+const app = express();
+app.use(express.json());
+
+const voucha = new Voucha({ secret: process.env.VOUCHA_SECRET });
+
+app.post('/api/register', voucha.middlewareAsync(), (req, res) => {
+  res.json({ ok: true, verification: req.voucha });
+});`,
+      curl: `curl -X POST ${location.origin}/api/v1/siteverify \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "secret": "sk_demo_secret_change_me",
+    "response": "<voucha-token-from-frontend>"
+  }'`,
+    };
+
+    function showSnippet(key) {
+      snippetBox.textContent = SNIPPETS[key] || '';
+      snippetTabs.querySelectorAll('.tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.lang === key);
+      });
+    }
+
+    snippetTabs.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('.tab');
+      if (btn) showSnippet(btn.dataset.lang);
+    });
+    showSnippet('html');
+  </script>
+</body>
+</html>

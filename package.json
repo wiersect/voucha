@@ -1,0 +1,85 @@
+{
+  "name": "voucha",
+  "version": "0.1.0",
+  "description": "Open-source hybrid Proof-of-Work & adaptive visual jigsaw CAPTCHA platform with zero external runtime dependencies",
+  "license": "MIT",
+  "author": "wiersect <277550510+wiersect@users.noreply.github.com>",
+  "homepage": "https://github.com/wiersect/voucha#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wiersect/voucha.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wiersect/voucha/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "captcha",
+    "open-source",
+    "proof-of-work",
+    "jigsaw",
+    "anti-bot",
+    "privacy",
+    "web-component",
+    "self-hosted",
+    "zero-dependency"
+  ],
+  "main": "./core/index.mjs",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./core/index.mjs"
+    },
+    "./server": "./server/app.mjs",
+    "./redis": {
+      "types": "./types/index.d.ts",
+      "import": "./core/redis-store.mjs"
+    },
+    "./widget": "./dist/voucha-widget.min.js",
+    "./react": {
+      "types": "./types/react.d.ts",
+      "import": "./integrations/react.mjs"
+    },
+    "./vue": {
+      "types": "./types/vue.d.ts",
+      "import": "./integrations/vue.mjs"
+    }
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "vue": ">=3.3.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
+  "bin": {
+    "voucha": "./server/cli.mjs"
+  },
+  "files": [
+    "core",
+    "dashboard",
+    "dist",
+    "integrations",
+    "server",
+    "types",
+    "widget",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "start": "node server/cli.mjs",
+    "dev": "node --watch server/cli.mjs"
+  }
+}

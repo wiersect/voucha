@@ -1,0 +1,32 @@
+services:
+  voucha:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      VOUCHA_SECRET: "${VOUCHA_SECRET:-change_this_master_secret_in_production_32b}"
+      VOUCHA_ADMIN_KEY: "${VOUCHA_ADMIN_KEY:-change_this_admin_key}"
+      REDIS_URL: "redis://redis:6379"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - voucha-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  voucha-redis:

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voucha Admin Dashboard — Self-Hosted CAPTCHA Management</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #11182c;
+      --panel-2: #17213a;
+      --border: #243252;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg); color: var(--text);
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 14px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 22px; }
+    .sub { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+      border-radius: 9px; border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-danger { border-color: rgba(248, 113, 113, 0.45); color: var(--danger); }
+    .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+    @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .kpi-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 26px; font-weight: 800; margin-top: 6px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; margin-bottom: 22px;
+    }
+    .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    h2 { margin: 0; font-size: 16px; }
+    .create-row {
+      display: grid; grid-template-columns: 1.5fr 1fr 1fr auto; gap: 10px;
+      padding: 14px; background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 16px;
+    }
+    @media (max-width: 720px) { .create-row { grid-template-columns: 1fr; } }
+    input {
+      width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font: inherit; font-size: 13px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { font-size: 11.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+    code {
+      background: #070b16; padding: 3px 7px; border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #c7d2fe;
+    }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .tag-ok { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .tag-warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .tag-err { background: rgba(248, 113, 113, 0.16); color: #fca5a5; }
+    .dev-note {
+      padding: 10px 14px; border-radius: 10px; margin-bottom: 18px; font-size: 12.5px;
+      background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.35); color: #c7d2fe;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Voucha Admin Dashboard</h1>
+        <p class="sub">Manage sitekeys, PoW difficulty, step-up risk thresholds, and live verification logs.</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button type="button" id="refreshBtn" class="btn">Refresh Data</button>
+        <a href="/" class="btn btn-primary">← Back to Playground</a>
+      </div>
+    </header>
+
+    <div id="authNotice" class="dev-note" style="display:none;"></div>
+
+    <section class="kpis">
+      <div class="kpi"><div class="kpi-label">Total Challenges</div><div id="kpiIssued" class="kpi-val">0</div></div>
+      <div class="kpi"><div class="kpi-label">Pass Rate</div><div id="kpiPass" class="kpi-val">100%</div></div>
+      <div class="kpi"><div class="kpi-label">Hybrid Step-Up</div><div id="kpiStepUp" class="kpi-val">0%</div></div>
+      <div class="kpi"><div class="kpi-label">Bots Blocked</div><div id="kpiBlocked" class="kpi-val">0</div></div>
+      <div class="kpi"><div class="kpi-label">Avg PoW Time</div><div id="kpiSolveMs" class="kpi-val">0ms</div></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Sitekey &amp; Secret Key Registry</h2>
+      </div>
+      <form id="createForm" class="create-row">
+        <input id="siteName" type="text" placeholder="Application name (e.g. Production Login)" required />
+        <input id="siteDiff" type="number" min="10" max="22" value="15" title="PoW Difficulty Bits (10-22)" />
+        <input id="siteThresh" type="number" min="10" max="85" value="35" title="Step-Up Risk Threshold (10-85)" />
+        <button type="submit" class="btn btn-primary">+ Create Sitekey</button>
+      </form>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Application</th>
+              <th>Sitekey (Public)</th>
+              <th>Secret Key (Backend)</th>
+              <th>PoW / Threshold</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="sitekeysBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Recent Verification Audit Log</h2>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Sitekey</th>
+              <th>Event</th>
+              <th>Mode</th>
+              <th>Risk Score</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="eventsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const kpiIssued = document.getElementById('kpiIssued');
+    const kpiPass = document.getElementById('kpiPass');
+    const kpiStepUp = document.getElementById('kpiStepUp');
+    const kpiBlocked = document.getElementById('kpiBlocked');
+    const kpiSolveMs = document.getElementById('kpiSolveMs');
+    const sitekeysBody = document.getElementById('sitekeysBody');
+    const eventsBody = document.getElementById('eventsBody');
+    const authNotice = document.getElementById('authNotice');
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    async function loadDashboard() {
+      const [statsRes, keysRes] = await Promise.all([
+        fetch('/api/v1/admin/stats'),
+        fetch('/api/v1/admin/sitekeys'),
+      ]);
+
+      if (!statsRes.ok || !keysRes.ok) {
+        authNotice.style.display = 'block';
+        authNotice.textContent = 'Admin access requires a valid x-admin-key header (set VOUCHA_ADMIN_KEY on the server).';
+        return;
+      }
+
+      const stats = await statsRes.json();
+      const keysData = await keysRes.json();
+
+      if (stats.authMode === 'local-dev') {
+        authNotice.style.display = 'block';
+        authNotice.textContent = 'Local dev mode active (loopback access allowed without key). Set VOUCHA_ADMIN_KEY and VOUCHA_SECRET in production.';
+      }
+
+      kpiIssued.textContent = stats.challengesIssued;
+      kpiPass.textContent = `${stats.passRate}%`;
+      kpiStepUp.textContent = `${stats.stepUpRate}%`;
+      kpiBlocked.textContent = stats.blockedBots;
+      kpiSolveMs.textContent = `${stats.avgSolveMs}ms`;
+
+      sitekeysBody.innerHTML = keysData.sitekeys.map((sk) => `
+        <tr>
+          <td><strong>${escapeHtml(sk.name)}</strong></td>
+          <td><code>${escapeHtml(sk.sitekey)}</code></td>
+          <td><code>${escapeHtml(sk.secret)}</code></td>
+          <td>${sk.baseDifficulty} bits · risk ≥ ${sk.stepUpThreshold}</td>
+          <td>
+            ${sk.sitekey === 'vk_demo_public'
+              ? '<span class="tag tag-ok">Default Demo</span>'
+              : `<button class="btn btn-danger" data-del="${escapeHtml(sk.sitekey)}">Delete</button>`}
+          </td>
+        </tr>
+      `).join('');
+
+      eventsBody.innerHTML = (stats.recentEvents || []).length === 0
+        ? '<tr><td colspan="6" style="color:var(--muted);">No events recorded yet. Trigger a challenge on the Playground!</td></tr>'
+        : stats.recentEvents.map((ev) => {
+            const cls = ev.status === 'verified' ? 'tag-ok' : ev.status === 'issued' ? 'tag-warn' : 'tag-err';
+            return `
+              <tr>
+                <td>${escapeHtml(new Date(ev.timestamp).toLocaleTimeString('en-US'))}</td>
+                <td><code>${escapeHtml(ev.sitekey)}</code></td>
+                <td>${escapeHtml(ev.type)}</td>
+                <td>${escapeHtml(ev.mode)}</td>
+                <td>${escapeHtml(ev.riskScore)}</td>
+                <td><span class="tag ${cls}">${escapeHtml(ev.status)}</span></td>
+              </tr>
+            `;
+          }).join('');
+    }
+
+    document.getElementById('createForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      await fetch('/api/v1/admin/sitekeys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('siteName').value,
+          baseDifficulty: Number(document.getElementById('siteDiff').value),
+          stepUpThreshold: Number(document.getElementById('siteThresh').value),
+        }),
+      });
+      document.getElementById('siteName').value = '';
+      await loadDashboard();
+    });
+
+    sitekeysBody.addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('button[data-del]');
+      if (!btn) return;
+      await fetch(`/api/v1/admin/sitekeys/${encodeURIComponent(btn.dataset.del)}`, { method: 'DELETE' });
+      await loadDashboard();
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', loadDashboard);
+    loadDashboard();
+  </script>
+</body>
+</html>
